@@ -8,6 +8,7 @@ import { mountBinarizationPanel } from './biometrics/binarizationPanel.ts'
 import { mountCorrectionPanel } from './biometrics/correctionPanel.ts'
 import { mountFingerprintPanel } from './biometrics/fingerprint/fingerprintPanel.ts'
 import { mountKeystrokeWindow } from './biometrics/keystroke/keystrokeWindow.ts'
+import { mountAreaPanel } from './graphics/analysis/areaPanel.ts'
 import { mountColorPanel } from './graphics/color/colorPanel.ts'
 import { mountFiltersPanel } from './graphics/filters/filtersPanel.ts'
 import { mountObjectsPanel } from './graphics/primitives/objectsPanel.ts'
@@ -95,6 +96,7 @@ app.innerHTML = `
         <button data-tab="color">Kolor</button>
         <button data-tab="objects">Obiekty</button>
         <button data-tab="fingerprint" title="Biometria – zadanie 7">Odcisk</button>
+        <button data-tab="area" title="Grafika – zadanie 5">Analiza</button>
       </nav>
       <div class="dock-body">
         <div class="dock-page js-page-correction" data-page="correction"></div>
@@ -103,6 +105,7 @@ app.innerHTML = `
         <div class="dock-page js-page-color hidden" data-page="color"></div>
         <div class="dock-page js-page-objects hidden" data-page="objects"></div>
         <div class="dock-page js-page-fingerprint hidden" data-page="fingerprint"></div>
+        <div class="dock-page js-page-area hidden" data-page="area"></div>
       </div>
     </aside>
   </div>
@@ -153,6 +156,7 @@ mountColorPanel($('.js-page-color'), editor)
 mountObjectsPanel($('.js-page-objects'), editor, view)
 const fingerprint = mountFingerprintPanel($('.js-page-fingerprint'), editor, preview)
 const keystroke = mountKeystrokeWindow()
+const areaPanel = mountAreaPanel($('.js-page-area'), editor, preview)
 
 // histogram liczymy raz na klatkę, z tego co aktualnie widać
 let histFrame = 0
@@ -185,6 +189,7 @@ function openTab(name: string) {
   // zmiana zakładki kasuje niezatwierdzony podgląd
   preview.cancel()
   if (name === 'fingerprint') fingerprint.show()
+  if (name === 'area') areaPanel.show()
 }
 app.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => {
   b.addEventListener('click', () => openTab(b.dataset.tab!))
@@ -285,7 +290,10 @@ window.addEventListener('keydown', (e) => {
     return
   }
 
-  if (e.key === 'Delete' || e.key === 'Backspace') editor.deleteSelected()
+  // Backspace w trakcie rysowania wielokąta / krzywej cofa ostatni punkt
+  if (e.key === 'Backspace' && view.removeLastPoint()) return
+  if (e.key === 'Enter') view.finishMulti()
+  else if (e.key === 'Delete' || e.key === 'Backspace') editor.deleteSelected()
   else if (e.key === 'Escape') {
     view.cancel()
     preview.cancel()

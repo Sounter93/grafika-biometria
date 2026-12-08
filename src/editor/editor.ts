@@ -166,6 +166,13 @@ export class Editor {
     this.select(null)
   }
 
+  // podmiana wszystkich obiektów (np. wczytanie z pliku)
+  setShapes(list: Shape[]) {
+    this.saveUndo()
+    this.shapes = list
+    this.select(null)
+  }
+
   clearShapes() {
     if (this.shapes.length === 0) return
     this.saveUndo()

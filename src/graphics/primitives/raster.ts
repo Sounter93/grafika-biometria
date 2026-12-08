@@ -37,6 +37,45 @@ export function drawLine(
   }
 }
 
+// Linia przerywana - ten sam Bresenham, ale co kilka pikseli robimy przerwę
+export function drawDashedLine(
+  buf: ImageBuffer,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  r: number,
+  g: number,
+  b: number,
+  dash = 4,
+) {
+  x0 = Math.round(x0)
+  y0 = Math.round(y0)
+  x1 = Math.round(x1)
+  y1 = Math.round(y1)
+
+  const dx = Math.abs(x1 - x0)
+  const dy = -Math.abs(y1 - y0)
+  const sx = x0 < x1 ? 1 : -1
+  const sy = y0 < y1 ? 1 : -1
+  let err = dx + dy
+  let step = 0
+
+  while (true) {
+    if (step++ % (dash * 2) < dash) buf.setPixel(x0, y0, r, g, b)
+    if (x0 === x1 && y0 === y1) break
+    const e2 = 2 * err
+    if (e2 >= dy) {
+      err += dy
+      x0 += sx
+    }
+    if (e2 <= dx) {
+      err += dx
+      y0 += sy
+    }
+  }
+}
+
 // Prostokąt to po prostu 4 linie
 export function drawRect(
   buf: ImageBuffer,

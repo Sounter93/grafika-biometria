@@ -1,7 +1,8 @@
 import type { ImageBuffer } from '../../core/imageBuffer.ts'
-import { drawCircle, drawLine, drawRect } from './raster.ts'
+import { applyMat, type Mat3 } from '../transform/matrix.ts'
+import { drawCircle, drawDashedLine, drawLine, drawRect } from './raster.ts'
 
-export type ShapeType = 'line' | 'rect' | 'circle'
+export type ShapeType = 'line' | 'rect' | 'circle' | 'bezier' | 'polygon'
 export type RGB = [number, number, number]
 
 export interface Point {
@@ -13,6 +14,13 @@ export const SHAPE_NAMES: Record<ShapeType, string> = {
   line: 'Linia',
   rect: 'Prostokąt',
   circle: 'Okrąg',
+  bezier: 'Krzywa Béziera',
+  polygon: 'Wielokąt',
+}
+
+// kształty opisane listą punktów (dowolnie wiele) - mają osobne pola x, y dla każdego punktu
+export function isPointShape(t: ShapeType) {
+  return t === 'bezier' || t === 'polygon'
 }
 
 // nazwy pól tekstowych dla każdego kształtu (w tej kolejności co getParams)
@@ -20,12 +28,16 @@ export const PARAM_NAMES: Record<ShapeType, string[]> = {
   line: ['x1', 'y1', 'x2', 'y2'],
   rect: ['x', 'y', 'szerokość', 'wysokość'],
   circle: ['środek x', 'środek y', 'promień'],
+  bezier: [],
+  polygon: [],
 }
 
 export const DEFAULT_PARAMS: Record<ShapeType, number[]> = {
   line: [60, 60, 320, 220],
   rect: [120, 100, 240, 150],
   circle: [400, 250, 90],
+  bezier: [100, 400, 180, 120, 420, 120, 500, 400],
+  polygon: [300, 120, 440, 200, 400, 360, 200, 360, 160, 200],
 }
 
 // żeby ktoś nie wpisał miliona i nie zawiesił rysowania
@@ -59,6 +71,8 @@ export abstract class Shape {
   abstract getHandles(): Point[]
   abstract moveHandle(index: number, x: number, y: number): void
   abstract moveBy(dx: number, dy: number): void
+  // dodatkowe linie pomocnicze, rysowane tylko gdy obiekt jest zaznaczony
+  drawGuides(_buf: ImageBuffer) {}
 }
 
 export class Line extends Shape {
@@ -287,10 +301,167 @@ export class Circle extends Shape {
   }
 }
 
+// ---------- kształty z listy punktów ----------
+
+export abstract class PointShape extends Shape {
+  points: Point[]
+
+  constructor(points: Point[]) {
+    super()
+    this.points = points.map((p) => ({ x: p.x, y: p.y }))
+  }
+
+  // parametry = x0, y0, x1, y1, ... (punkty mogą być ułamkowe po obrotach)
+  getParams() {
+    return this.points.flatMap((p) => [p.x, p.y])
+  }
+
+  setParams(p: number[]) {
+    const clamp = (v: number) => Math.max(-LIMIT, Math.min(LIMIT, v))
+    this.points = []
+    for (let i = 0; i + 1 < p.length; i += 2) this.points.push({ x: clamp(p[i]), y: clamp(p[i + 1]) })
+  }
+
+  getHandles() {
+    return this.points.map((p) => ({ x: p.x, y: p.y }))
+  }
+
+  moveHandle(index: number, x: number, y: number) {
+    this.points[index] = { x, y }
+  }
+
+  moveBy(dx: number, dy: number) {
+    for (const p of this.points) {
+      p.x += dx
+      p.y += dy
+    }
+  }
+
+  // przekształcenie macierzą 3x3 (współrzędne jednorodne) - każdy punkt osobno
+  transform(M: Mat3) {
+    this.points = this.points.map((p) => applyMat(M, p.x, p.y))
+  }
+
+  // środek ciężkości punktów
+  center(): Point {
+    let x = 0
+    let y = 0
+    for (const p of this.points) {
+      x += p.x
+      y += p.y
+    }
+    const n = this.points.length || 1
+    return { x: x / n, y: y / n }
+  }
+}
+
+// Wielokąt: punkty łączymy po kolei odcinkami, ostatni z pierwszym
+export class Polygon extends PointShape {
+  type: ShapeType = 'polygon'
+
+  draw(buf: ImageBuffer) {
+    const [r, g, b] = this.color
+    const pts = this.points
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i]
+      const c = pts[(i + 1) % pts.length]
+      drawLine(buf, a.x, a.y, c.x, c.y, r, g, b)
+    }
+  }
+
+  // trafienie w krawędź albo w środek figury
+  hitTest(x: number, y: number, tolerance: number) {
+    const pts = this.points
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i]
+      const c = pts[(i + 1) % pts.length]
+      if (distToSegment(x, y, a.x, a.y, c.x, c.y) <= tolerance) return true
+    }
+    return pointInPolygon(x, y, pts)
+  }
+}
+
+// czy punkt jest w środku: puszczamy promień w prawo i liczymy przecięcia z krawędziami
+// (nieparzysta liczba = w środku)
+export function pointInPolygon(x: number, y: number, pts: Point[]) {
+  let inside = false
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i]
+    const b = pts[j]
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside
+  }
+  return inside
+}
+
+// Krzywa Béziera stopnia n (n + 1 punktów kontrolnych):
+//   B(t) = Σ C(n, i) · tⁱ · (1 − t)ⁿ⁻ⁱ · Pᵢ,   t od 0 do 1
+// C(n, i) - symbol Newtona (liczymy z trójkąta Pascala)
+export function binomials(n: number) {
+  const row = [1]
+  for (let k = 1; k <= n; k++) {
+    for (let i = k; i > 0; i--) row[i] = (row[i] ?? 0) + row[i - 1]
+  }
+  return row
+}
+
+export function bezierPoint(pts: Point[], coef: number[], t: number): Point {
+  const n = pts.length - 1
+  let x = 0
+  let y = 0
+  for (let i = 0; i <= n; i++) {
+    const b = coef[i] * Math.pow(t, i) * Math.pow(1 - t, n - i)
+    x += b * pts[i].x
+    y += b * pts[i].y
+  }
+  return { x, y }
+}
+
+// punkty na krzywej - tyle kroków, żeby kolejne punkty były blisko siebie
+export function bezierCurve(pts: Point[]): Point[] {
+  if (pts.length < 2) return pts.slice()
+  let len = 0
+  for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+  const steps = Math.max(10, Math.min(3000, Math.ceil(len / 3)))
+  const coef = binomials(pts.length - 1)
+  const out: Point[] = []
+  for (let s = 0; s <= steps; s++) out.push(bezierPoint(pts, coef, s / steps))
+  return out
+}
+
+export class Bezier extends PointShape {
+  type: ShapeType = 'bezier'
+
+  get degree() {
+    return this.points.length - 1
+  }
+
+  draw(buf: ImageBuffer) {
+    const [r, g, b] = this.color
+    const c = bezierCurve(this.points)
+    for (let i = 1; i < c.length; i++) drawLine(buf, c[i - 1].x, c[i - 1].y, c[i].x, c[i].y, r, g, b)
+  }
+
+  // łamana kontrolna (przerywana) - widać, jak punkty "ciągną" krzywą
+  drawGuides(buf: ImageBuffer) {
+    const p = this.points
+    for (let i = 1; i < p.length; i++) drawDashedLine(buf, p[i - 1].x, p[i - 1].y, p[i].x, p[i].y, 120, 130, 150)
+  }
+
+  hitTest(x: number, y: number, tolerance: number) {
+    const c = bezierCurve(this.points)
+    for (let i = 1; i < c.length; i++) {
+      if (distToSegment(x, y, c[i - 1].x, c[i - 1].y, c[i].x, c[i].y) <= tolerance) return true
+    }
+    return false
+  }
+}
+
 // kształt z dwóch klikniętych punktów
 export function createShape(type: ShapeType, a: Point, b: Point): Shape {
   if (type === 'line') return new Line(a.x, a.y, b.x, b.y)
   if (type === 'rect') return new Rect(a.x, a.y, b.x, b.y)
+  if (type === 'bezier') return new Bezier([a, b])
+  if (type === 'polygon') return new Polygon([a, b])
   return new Circle(a.x, a.y, Math.round(Math.hypot(b.x - a.x, b.y - a.y)))
 }
 
@@ -310,6 +481,12 @@ export function cloneShape(s: Shape): Shape {
 
 // sprawdzenie wpisanych wartości, zwraca tekst błędu albo null
 export function validateParams(type: ShapeType, p: number[]): string | null {
+  if (isPointShape(type)) {
+    if (p.some((v) => !Number.isFinite(v))) return 'Współrzędne punktów muszą być liczbami'
+    if (type === 'polygon' && p.length < 6) return 'Wielokąt musi mieć co najmniej 3 punkty'
+    if (type === 'bezier' && p.length < 4) return 'Krzywa musi mieć co najmniej 2 punkty (stopień ≥ 1)'
+    return null
+  }
   const names = PARAM_NAMES[type]
   for (let i = 0; i < names.length; i++) {
     if (!Number.isFinite(p[i])) return `Pole „${names[i]}” musi być liczbą`
