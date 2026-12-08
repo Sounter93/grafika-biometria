@@ -6,6 +6,8 @@ import { Editor } from './editor/editor.ts'
 import { Preview } from './editor/preview.ts'
 import { mountBinarizationPanel } from './biometrics/binarizationPanel.ts'
 import { mountCorrectionPanel } from './biometrics/correctionPanel.ts'
+import { mountFingerprintPanel } from './biometrics/fingerprint/fingerprintPanel.ts'
+import { mountKeystrokeWindow } from './biometrics/keystroke/keystrokeWindow.ts'
 import { mountColorPanel } from './graphics/color/colorPanel.ts'
 import { mountFiltersPanel } from './graphics/filters/filtersPanel.ts'
 import { mountObjectsPanel } from './graphics/primitives/objectsPanel.ts'
@@ -22,6 +24,7 @@ const ICONS = {
   minus: icon('<path d="M6 12h12"/>'),
   plus: icon('<path d="M6 12h12 M12 6v12"/>'),
   fit: icon('<path d="M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5"/>'),
+  keyboard: icon('<path d="M3 6h18v12H3z M7 10h0 M11 10h0 M15 10h0 M8 14h8"/>'),
 }
 
 const app = document.querySelector<HTMLDivElement>('#app')!
@@ -50,6 +53,10 @@ app.innerHTML = `
       <span class="zoom-label mono js-zoom">100%</span>
       <button class="tb-btn icon-only js-zoom-in" title="Przybliż (+)">${ICONS.plus}</button>
       <button class="tb-btn icon-only js-fit" title="Dopasuj do okna (0)">${ICONS.fit}</button>
+    </div>
+
+    <div class="tb-group">
+      <button class="tb-btn js-keystroke" title="Biometria – zadanie 6: rozpoznawanie po sposobie pisania">${ICONS.keyboard}<span>Klawiatura</span></button>
     </div>
 
     <div class="doc-info js-doc-info"></div>
@@ -87,6 +94,7 @@ app.innerHTML = `
         <button data-tab="filters">Filtry</button>
         <button data-tab="color">Kolor</button>
         <button data-tab="objects">Obiekty</button>
+        <button data-tab="fingerprint" title="Biometria – zadanie 7">Odcisk</button>
       </nav>
       <div class="dock-body">
         <div class="dock-page js-page-correction" data-page="correction"></div>
@@ -94,6 +102,7 @@ app.innerHTML = `
         <div class="dock-page js-page-filters hidden" data-page="filters"></div>
         <div class="dock-page js-page-color hidden" data-page="color"></div>
         <div class="dock-page js-page-objects hidden" data-page="objects"></div>
+        <div class="dock-page js-page-fingerprint hidden" data-page="fingerprint"></div>
       </div>
     </aside>
   </div>
@@ -142,6 +151,8 @@ mountBinarizationPanel($('.js-page-binarization'), editor, preview)
 mountFiltersPanel($('.js-page-filters'), editor, preview)
 mountColorPanel($('.js-page-color'), editor)
 mountObjectsPanel($('.js-page-objects'), editor, view)
+const fingerprint = mountFingerprintPanel($('.js-page-fingerprint'), editor, preview)
+const keystroke = mountKeystrokeWindow()
 
 // histogram liczymy raz na klatkę, z tego co aktualnie widać
 let histFrame = 0
@@ -173,6 +184,7 @@ function openTab(name: string) {
   app.querySelectorAll<HTMLElement>('[data-page]').forEach((p) => p.classList.toggle('hidden', p.dataset.page !== name))
   // zmiana zakładki kasuje niezatwierdzony podgląd
   preview.cancel()
+  if (name === 'fingerprint') fingerprint.show()
 }
 app.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => {
   b.addEventListener('click', () => openTab(b.dataset.tab!))
@@ -239,6 +251,7 @@ $<HTMLButtonElement>('.js-reset').addEventListener('click', () => editor.resetTo
 $<HTMLButtonElement>('.js-zoom-in').addEventListener('click', () => view.zoomIn())
 $<HTMLButtonElement>('.js-zoom-out').addEventListener('click', () => view.zoomOut())
 $<HTMLButtonElement>('.js-fit').addEventListener('click', () => view.fit(true))
+$<HTMLButtonElement>('.js-keystroke').addEventListener('click', () => keystroke.open())
 
 // przeciąganie pliku na obszar obrazu
 const area = $<HTMLDivElement>('.js-area')

@@ -276,7 +276,7 @@ svg {
 /* ---------- prawy panel ---------- */
 
 .dock {
-  width: 350px;
+  width: 370px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -313,7 +313,7 @@ svg {
   background: none;
   color: var(--text-dim);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -986,4 +986,260 @@ input[type='range'] {
   border-radius: 50%;
   background: #fff;
   mix-blend-mode: difference;
+}
+
+/* ---------- numer zadania ---------- */
+
+.task-tag {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(139, 92, 246, 0.18);
+  color: #c4b5fd;
+}
+
+/* ---------- odcisk palca ---------- */
+
+.minutia-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.minutia-list b {
+  margin-left: auto;
+  color: #fff;
+}
+
+.cmp-table,
+.ks-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.cmp-table th,
+.cmp-table td,
+.ks-table th,
+.ks-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.cmp-table th,
+.ks-table th {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.cmp-table td + td {
+  text-align: right;
+  font-family: var(--mono);
+}
+
+.cmp-table .sum td {
+  font-weight: 600;
+  color: #fff;
+}
+
+.verdict {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.verdict.ok {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+}
+
+.verdict.bad {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+
+.compare-dialog {
+  width: min(1200px, 96vw);
+  max-height: 94vh;
+}
+
+.compare-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.compare-head h3 {
+  margin: 0;
+}
+
+.compare-head .btn {
+  margin-left: auto;
+}
+
+.compare-head .muted {
+  margin-left: 10px;
+  font-size: 12px;
+}
+
+.compare-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.compare-body figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.compare-body canvas {
+  max-width: 100%;
+  max-height: 72vh;
+  background: #fff;
+  border-radius: 4px;
+}
+
+.compare-body figcaption {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* ---------- dynamika pisania ---------- */
+
+.ks-dialog {
+  width: min(1400px, 97vw);
+  height: 94vh;
+  max-height: 94vh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ks-dialog:not([open]) {
+  display: none;
+}
+
+.ks-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ks-head h3 {
+  margin: 6px 0 0;
+}
+
+.ks-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+}
+
+.ks-side,
+.ks-main {
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ks-side {
+  border-right: 1px solid var(--border);
+}
+
+.ks-side .card,
+.ks-main .card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ks-side .card h3,
+.ks-main .card h3 {
+  margin: 0;
+}
+
+.ks-users {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 150px;
+  overflow-y: auto;
+  font-size: 12px;
+}
+
+.ks-users li {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ks-best {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent);
+  background: var(--accent-dim);
+  font-size: 14px;
+}
+
+.ks-best .big {
+  font-size: 20px;
+  color: #fff;
+}
+
+.ks-scroll {
+  overflow-x: auto;
+}
+
+.ks-table td.mono {
+  text-align: right;
+}
+
+.ks-table td.top {
+  outline: 2px solid #fbbf24;
+  outline-offset: -2px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.ks-table tr.dim {
+  opacity: 0.45;
+}
+
+.ks-formulas td:first-child {
+  width: 140px;
+}
+
+.ks-one {
+  display: grid;
+  grid-template-columns: 2fr 1fr 70px;
+  gap: 8px;
+}
+
+.ks-rec {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  font: inherit;
+  resize: vertical;
 }
